@@ -1,1 +1,1 @@
-
+Our project mentor stated that the AI-generated facts that we mentioned in the description were not appropriate for this class. As a result, we removed the two sentences that mentioned AI-generated facts in our Description section of the submission.
