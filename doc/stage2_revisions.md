@@ -1,0 +1,3 @@
+Our project mentor stated that the UML diagrams should not include the FK in the tables, to change the format of the cardinalities of the relationships, modify the friendship to be a relationship between users, and that (latitude, longitude) can be a candidate key.
+
+As a result, we changed the UML diagrams to not include the FK in the tables, changed the format of the cardinalities of the relationships, modified the friendship table to be a relationship between users, and added the (latitude, longitude) -> (all other attributes of Places) as an FD under the Places entity Normalization (BCNF) section.
