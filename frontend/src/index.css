@@ -1,0 +1,200 @@
+/* ------------------------------
+   RESET
+------------------------------ */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ------------------------------
+   GLOBAL LAYOUT & FONT
+------------------------------ */
+body {
+  margin: 0;
+  padding: 0;
+  background: #f5f5f5;
+  color: #222;
+  font-family: system-ui, sans-serif;
+}
+
+/* CONTAINER FOR ALL PAGES */
+.page-container {
+  margin-top: 90px; /* navbar space */
+  margin-bottom: 90px; /* footer space */
+  width: 100%;
+  max-width: 1000px; /* keeps pages centered like mockups */
+  margin-left: auto;
+  margin-right: auto;
+  padding: 30px;
+}
+
+/* ------------------------------
+   INPUTS & TEXTAREAS
+------------------------------ */
+input,
+textarea {
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+
+  background: #fff;
+  color: #222;
+
+  border: 1px solid #ccc;
+  padding: 8px 10px;
+  border-radius: 6px;
+  width: 100%;
+}
+
+textarea {
+  min-height: 90px;
+}
+
+/* ------------------------------
+   TABLES — CENTERED CONTENT
+------------------------------ */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  background: white;
+  border-radius: 10px;
+  overflow: hidden;
+
+  margin-top: 20px;
+
+  box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.12);
+}
+
+.table th {
+  background: #e6e6e6;
+  padding: 14px;
+  border-bottom: 1px solid #ccc;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.table td {
+  padding: 14px;
+  border-bottom: 1px solid #eee;
+  font-size: 15px;
+  text-align: center; /* << FIXES CENTERING */
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Table buttons */
+.edit-btn {
+  background: #4b8bf5;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 5px;
+  border: none;
+  margin-right: 5px;
+}
+
+.delete-btn {
+  background: #e05252;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 5px;
+  border: none;
+}
+
+.edit-btn:hover,
+.delete-btn:hover {
+  opacity: 0.85;
+}
+
+/* ------------------------------
+   PROFILE PAGE ALIGNMENT
+------------------------------ */
+.profile-form {
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.profile-form label {
+  display: block;
+  font-weight: bold;
+  margin-top: 12px;
+  margin-bottom: 5px;
+}
+
+.profile-form button {
+  margin-top: 15px;
+  background: #4b8bf5;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+}
+
+.profile-form button:hover {
+  background: #2f6de0;
+}
+
+/* Avatar button */
+.avatar-btn {
+  display: inline-block;
+  background: #ddd;
+  padding: 6px 12px;
+  border-radius: 50%;
+  border: 1px solid #bbb;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* ------------------------------
+   AUTH (LOGIN/REGISTER) CENTERING
+------------------------------ */
+.auth-wrapper {
+  margin-top: 80px;
+  min-height: calc(100vh - 160px);
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.auth-card {
+  width: 420px;
+  padding: 35px;
+  background: white;
+  border-radius: 12px;
+
+  box-shadow: 0px 5px 18px rgba(0, 0, 0, 0.18);
+
+  font-family: Arial, sans-serif;
+}
+
+.auth-card h2 {
+  font-size: 28px;
+  margin-bottom: 20px;
+}
+
+.auth-card label {
+  font-weight: bold;
+  margin-top: 12px;
+  margin-bottom: 6px;
+}
+
+.auth-card button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 18px;
+
+  background: #4b8bf5;
+  color: white;
+  border-radius: 6px;
+  border: none;
+  font-size: 16px;
+}
+
+.auth-card button:hover {
+  background: #2f6de0;
+}

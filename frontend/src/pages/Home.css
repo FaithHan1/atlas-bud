@@ -1,0 +1,36 @@
+/* Full-page background */
+.home-background {
+  width: 100%;
+  min-height: calc(100vh - 120px); /* navbar + footer space */
+
+  background-image: url("https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/2000px-World_map_-_low_resolution.svg.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* Content that floats above the background */
+.home-content {
+  margin-top: 50px;
+  width: 90%;
+  max-width: 700px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.65);
+  padding: 25px;
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+}
+
+/* Input styling */
+.location-input {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
