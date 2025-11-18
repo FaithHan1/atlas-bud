@@ -14,40 +14,59 @@ export default function Trips() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // Fallback to localhost:3000 if VITE_API_URL is not set
+  // default to a user_id that you know has visits
+  const [userId, setUserId] = useState(
+    '1978862e-b5f6-11f0-9005-42010a400002'
+  );
+
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-  useEffect(() => {
-    const fetchVisits = async () => {
-      try {
-        console.log('VITE_API_URL =', import.meta.env.VITE_API_URL);
-        const url = `${API_URL}/api/visits?user_id=1978862e-b5f6-11f0-9005-42010a400002`;
-        console.log('Fetching from', url);
+  const loadVisits = async () => {
+    try {
+      setError(null);
+      console.log('VITE_API_URL =', import.meta.env.VITE_API_URL);
+      const url = `${API_URL}/api/visits?user_id=${userId}`;
+      console.log('Fetching from', url);
 
-        const response = await fetch(url);
-        console.log('Response status', response.status);
+      const response = await fetch(url);
+      console.log('Response status', response.status);
 
-        if (!response.ok) {
-          throw new Error(`Failed to fetch visits, status ${response.status}`);
-        }
-
-        const data = await response.json();
-        console.log('Visits returned:', data);
-        setVisits(data);
-        setError(null);
-      } catch (err: any) {
-        console.error('Error fetching visits:', err);
-        setError(err.message || 'Unknown error');
-        setVisits([]);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch visits, status ${response.status}`);
       }
-    };
 
-    fetchVisits();
-  }, [API_URL]);
+      const data = await response.json();
+      console.log('Visits returned:', data);
+      setVisits(data);
+    } catch (err: any) {
+      console.error('Error fetching visits:', err);
+      setError(err.message || 'Unknown error');
+      setVisits([]);
+    }
+  };
+
+  useEffect(() => {
+    loadVisits();
+  }, []);
 
   return (
     <>
       <h2>My Trips</h2>
+
+      <div style={{ marginBottom: '1rem' }}>
+        <label>
+          User ID:&nbsp;
+          <input
+            type="text"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            style={{ width: '450px', maxWidth: '100%' }}
+          />
+        </label>
+        <button style={{ marginLeft: '0.5rem' }} onClick={loadVisits}>
+          Load Trips
+        </button>
+      </div>
 
       {error && <p style={{ color: 'red' }}>Error: {error}</p>}
 
