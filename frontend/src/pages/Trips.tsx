@@ -14,14 +14,19 @@ export default function Trips() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // default to a user_id that you know has visits
   const [userId, setUserId] = useState(
-    '1978862e-b5f6-11f0-9005-42010a400002'
+    ''
   );
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   const loadVisits = async () => {
+    if (!userId.trim()) {
+      setVisits([]);
+      setError(null);
+      return;
+    }
+
     try {
       setError(null);
       console.log('VITE_API_URL =', import.meta.env.VITE_API_URL);
@@ -45,9 +50,9 @@ export default function Trips() {
     }
   };
 
-  useEffect(() => {
-    loadVisits();
-  }, []);
+  // useEffect(() => {
+  //   loadVisits();
+  // }, []);
 
   return (
     <>
