@@ -21,6 +21,7 @@ export default function Layout() {
         <Link to="/">Home</Link>
         <Link to="/trips">My Trips</Link>
         <Link to="/friends">Friends</Link>
+        <Link to="/reviews">Reviews</Link>
         <Link to="/profile">Profile</Link>
 
         {loggedIn ? (

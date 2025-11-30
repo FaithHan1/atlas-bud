@@ -388,13 +388,14 @@ app.get('/api/friends/:userId', async (req, res) => {
         f.accepted_at,
         IF(f.user_id_1 = ?, f.user_id_2, f.user_id_1) as friend_uuid,
         IF(f.user_id_1 = ?, u2.username, u1.username) as friend_username,
-        IF(f.user_id_1 = ?, u2.email, u1.email) as friend_email
+        IF(f.user_id_1 = ?, u2.email, u1.email) as friend_email,
+        IF(f.user_id_2 = ?, 1, 0) as is_incoming
        FROM Friendship f
        LEFT JOIN User u1 ON f.user_id_1 = u1.uuid
        LEFT JOIN User u2 ON f.user_id_2 = u2.uuid
        WHERE (f.user_id_1 = ? OR f.user_id_2 = ?)
        ORDER BY f.requested_at DESC`,
-      [userId, userId, userId, userId, userId]
+      [userId, userId, userId, userId, userId, userId]
     );
 
     res.json(rows);
@@ -545,6 +546,160 @@ app.delete('/api/friends/:friendshipId', async (req, res) => {
     res.json({ message: 'Friend removed successfully' });
   } catch (error) {
     console.error('Error removing friend:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/reviews/user/:userId - Get all reviews by a user
+app.get('/api/reviews/user/:userId', async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.review_id, r.visit_id, r.review_text, r.photo_url, r.created_at,
+              v.visit_date, p.place_id, p.city, p.country
+       FROM Review r
+       JOIN Visit v ON r.visit_id = v.visit_id
+       JOIN Place p ON v.place_id = p.place_id
+       WHERE v.user_id = ?
+       ORDER BY r.created_at DESC`,
+      [userId]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching user reviews:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/reviews/place/:placeId - Get all reviews for a place
+app.get('/api/reviews/place/:placeId', async (req, res) => {
+  const { placeId } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.review_id, r.visit_id, r.review_text, r.photo_url, r.created_at,
+              v.visit_date, u.uuid as user_uuid, u.username
+       FROM Review r
+       JOIN Visit v ON r.visit_id = v.visit_id
+       JOIN \`User\` u ON v.user_id = u.uuid
+       WHERE v.place_id = ?
+       ORDER BY r.created_at DESC
+       LIMIT 50`,
+      [placeId]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching place reviews:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: POST /api/reviews - Create a new review
+app.post('/api/reviews', async (req, res) => {
+  const { visitId, reviewText, photoUrl } = req.body;
+
+  if (!visitId || !reviewText) {
+    return res.status(400).json({ error: 'visitId and reviewText are required' });
+  }
+
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    // Check if visit exists and get user_id
+    const [visit] = await connection.query(
+      'SELECT user_id FROM Visit WHERE visit_id = ?',
+      [visitId]
+    );
+
+    if (visit.length === 0) {
+      await connection.rollback();
+      connection.release();
+      return res.status(404).json({ error: 'Visit not found' });
+    }
+
+    // Check if review already exists for this visit
+    const [existing] = await connection.query(
+      'SELECT review_id FROM Review WHERE visit_id = ?',
+      [visitId]
+    );
+
+    if (existing.length > 0) {
+      await connection.rollback();
+      connection.release();
+      return res.status(409).json({ error: 'Review already exists for this visit' });
+    }
+
+    // Generate review_id
+    const reviewId = Date.now() + Math.floor(Math.random() * 1000);
+
+    await connection.query(
+      'INSERT INTO Review (review_id, visit_id, review_text, photo_url, created_at) VALUES (?, ?, ?, ?, NOW())',
+      [reviewId, visitId, reviewText, photoUrl || null]
+    );
+
+    await connection.commit();
+    connection.release();
+
+    res.status(201).json({
+      message: 'Review created successfully',
+      reviewId
+    });
+  } catch (error) {
+    await connection.rollback();
+    connection.release();
+    console.error('Error creating review:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: PUT /api/reviews/:reviewId - Update a review
+app.put('/api/reviews/:reviewId', async (req, res) => {
+  const { reviewId } = req.params;
+  const { reviewText, photoUrl } = req.body;
+
+  if (!reviewText) {
+    return res.status(400).json({ error: 'reviewText is required' });
+  }
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE Review SET review_text = ?, photo_url = ? WHERE review_id = ?',
+      [reviewText, photoUrl || null, reviewId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Review not found' });
+    }
+
+    res.json({ message: 'Review updated successfully' });
+  } catch (error) {
+    console.error('Error updating review:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: DELETE /api/reviews/:reviewId - Delete a review
+app.delete('/api/reviews/:reviewId', async (req, res) => {
+  const { reviewId } = req.params;
+
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM Review WHERE review_id = ?',
+      [reviewId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Review not found' });
+    }
+
+    res.json({ message: 'Review deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting review:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

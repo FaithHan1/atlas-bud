@@ -347,7 +347,13 @@ export default function Trips() {
                 <td style={{ padding: '10px' }}>{visit.city}</td>
                 <td style={{ padding: '10px' }}>{visit.country}</td>
                 <td style={{ padding: '10px' }}>{new Date(visit.visit_date).toLocaleDateString()}</td>
-                <td style={{ padding: '10px' }}>{visit.notes ? visit.notes.substring(0, 50) + '...' : '-'}</td>
+                <td style={{ padding: '10px' }}>
+                  {visit.notes 
+                    ? visit.notes.length > 50 
+                      ? visit.notes.substring(0, 50) + '...' 
+                      : visit.notes 
+                    : '-'}
+                </td>
                 <td style={{ padding: '10px' }}>
                   <button onClick={() => startEdit(visit)} style={{ marginRight: '5px' }}>Edit</button>
                   <button onClick={() => handleDeleteVisit(visit.visit_id)}>Delete</button>

@@ -8,6 +8,7 @@ interface Friend {
   friend_username: string;
   friend_email: string;
   requested_at: string;
+  is_incoming: number;
 }
 
 interface User {
@@ -17,6 +18,28 @@ interface User {
   bio: string | null;
 }
 
+interface ProfileData {
+  user: {
+    uuid: string;
+    username: string;
+    email: string;
+    bio: string | null;
+    createdAt: string;
+    isPublic: boolean;
+  };
+  stats: {
+    visitCount: number;
+    friendCount: number;
+  };
+  recentVisits: Array<{
+    visit_id: number;
+    visit_date: string;
+    notes: string;
+    city_name: string;
+    country: string;
+  }>;
+}
+
 export default function Friends() {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -24,6 +47,8 @@ export default function Friends() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [showAddFriend, setShowAddFriend] = useState(false);
+  const [viewingProfile, setViewingProfile] = useState<ProfileData | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const navigate = useNavigate();
   const API_URL = 'http://localhost:3000';
 
@@ -157,12 +182,92 @@ export default function Friends() {
     }
   };
 
+  const viewUserProfile = async (userId: string) => {
+    try {
+      setProfileLoading(true);
+      const response = await fetch(`${API_URL}/api/profile/${userId}`);
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch profile');
+      }
+
+      const data = await response.json();
+      setViewingProfile(data);
+      setProfileLoading(false);
+    } catch (err) {
+      setError('Failed to load profile');
+      setProfileLoading(false);
+    }
+  };
+
   if (loading) {
     return <div>Loading...</div>;
   }
 
+  // If viewing a profile, show profile view
+  if (viewingProfile) {
+    return (
+      <div>
+        <button onClick={() => setViewingProfile(null)} style={{ marginBottom: '20px' }}>
+          ← Back to Friends
+        </button>
+        
+        {profileLoading ? (
+          <div>Loading profile...</div>
+        ) : (
+          <div>
+            <h2>{viewingProfile.user.username}'s Profile</h2>
+            
+            <div style={{ marginBottom: '20px', padding: '20px', border: '1px solid #ddd', borderRadius: '8px' }}>
+              <p><strong>Email:</strong> {viewingProfile.user.email}</p>
+              {viewingProfile.user.bio && (
+                <p><strong>Bio:</strong> {viewingProfile.user.bio}</p>
+              )}
+              <p><strong>Member Since:</strong> {new Date(viewingProfile.user.createdAt).toLocaleDateString()}</p>
+            </div>
+
+            <div style={{ display: 'flex', gap: '20px', marginBottom: '30px' }}>
+              <div style={{ padding: '15px', border: '1px solid #ddd', borderRadius: '8px', flex: 1 }}>
+                <h3>Visits</h3>
+                <p style={{ fontSize: '24px', fontWeight: 'bold' }}>{viewingProfile.stats.visitCount}</p>
+              </div>
+              <div style={{ padding: '15px', border: '1px solid #ddd', borderRadius: '8px', flex: 1 }}>
+                <h3>Friends</h3>
+                <p style={{ fontSize: '24px', fontWeight: 'bold' }}>{viewingProfile.stats.friendCount}</p>
+              </div>
+            </div>
+
+            {viewingProfile.recentVisits.length > 0 && (
+              <div>
+                <h3>Recent Visits</h3>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '2px solid #333' }}>
+                      <th style={{ textAlign: 'left', padding: '10px' }}>Date</th>
+                      <th style={{ textAlign: 'left', padding: '10px' }}>Location</th>
+                      <th style={{ textAlign: 'left', padding: '10px' }}>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {viewingProfile.recentVisits.map((visit) => (
+                      <tr key={visit.visit_id} style={{ borderBottom: '1px solid #ddd' }}>
+                        <td style={{ padding: '10px' }}>{new Date(visit.visit_date).toLocaleDateString()}</td>
+                        <td style={{ padding: '10px' }}>{visit.city_name}, {visit.country}</td>
+                        <td style={{ padding: '10px' }}>{visit.notes || 'No notes'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const acceptedFriends = friends.filter(f => f.status === 'accepted');
-  const pendingRequests = friends.filter(f => f.status === 'pending');
+  const pendingRequests = friends.filter(f => f.status === 'pending' && f.is_incoming === 1);
 
   return (
     <div>
@@ -204,7 +309,7 @@ export default function Friends() {
                   <tr style={{ borderBottom: '2px solid #333' }}>
                     <th style={{ textAlign: 'left', padding: '10px' }}>Username</th>
                     <th style={{ textAlign: 'left', padding: '10px' }}>Email</th>
-                    <th style={{ textAlign: 'left', padding: '10px' }}>Action</th>
+                    <th style={{ textAlign: 'left', padding: '10px' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -213,6 +318,9 @@ export default function Friends() {
                       <td style={{ padding: '10px' }}>{user.username}</td>
                       <td style={{ padding: '10px' }}>{user.email}</td>
                       <td style={{ padding: '10px' }}>
+                        <button onClick={() => viewUserProfile(user.uuid)} style={{ marginRight: '5px' }}>
+                          View Profile
+                        </button>
                         <button onClick={() => sendFriendRequest(user.uuid)}>
                           Send Request
                         </button>
@@ -281,6 +389,9 @@ export default function Friends() {
                   {new Date(friend.requested_at).toLocaleDateString()}
                 </td>
                 <td style={{ padding: '10px' }}>
+                  <button onClick={() => viewUserProfile(friend.friend_uuid)} style={{ marginRight: '5px' }}>
+                    View Profile
+                  </button>
                   <button onClick={() => removeFriend(friend.friendship_id)}>
                     Remove
                   </button>

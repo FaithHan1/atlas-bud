@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import Trips from "./pages/Trips";
 import Friends from "./pages/Friends";
+import Reviews from "./pages/Reviews";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/trips" element={<Trips />} />
           <Route path="/friends" element={<Friends />} />
+          <Route path="/reviews" element={<Reviews />} />
           <Route path="/profile" element={<Profile />} />
 
           {/* Login + Register also use Layout, so navbar appears */}
