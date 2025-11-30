@@ -1,12 +1,19 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import "./Layout.css";
 
 export default function Layout() {
   const loggedIn = localStorage.getItem("loggedIn") === "true";
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Home page should NOT use page-container
   const isHome = location.pathname === "/";
+
+  const handleLogout = () => {
+    localStorage.removeItem("loggedIn");
+    localStorage.removeItem("user");
+    navigate("/login");
+  };
 
   return (
     <>
@@ -17,9 +24,9 @@ export default function Layout() {
         <Link to="/profile">Profile</Link>
 
         {loggedIn ? (
-          <Link to="/" onClick={() => localStorage.removeItem("loggedIn")}>
+          <button onClick={handleLogout} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "inherit" }}>
             Logout
-          </Link>
+          </button>
         ) : (
           <Link to="/login">Login</Link>
         )}

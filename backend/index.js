@@ -120,26 +120,257 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Endpoint: GET /api/visits
-app.get('/api/visits', async (req, res) => {
-  const userId = req.query.user_id;
+// Endpoint: GET /api/profile/:uuid
+app.get('/api/profile/:uuid', async (req, res) => {
+  const { uuid } = req.params;
 
-  if (!userId) {
-    return res.status(400).json({ error: 'Missing user_id query parameter' });
+  try {
+    // Get user profile
+    const [userRows] = await pool.query(
+      'SELECT uuid, username, email, bio, created_at, is_public FROM `User` WHERE uuid = ?',
+      [uuid]
+    );
+
+    if (userRows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const user = userRows[0];
+
+    // Get visit count
+    const [visitCount] = await pool.query(
+      'SELECT COUNT(*) as count FROM Visit WHERE user_id = ?',
+      [uuid]
+    );
+
+    // Get friend count
+    const [friendCount] = await pool.query(
+      'SELECT COUNT(*) as count FROM Friendship WHERE (user_id_1 = ? OR user_id_2 = ?) AND status = ?',
+      [uuid, uuid, 'accepted']
+    );
+
+    // Get recent visits with place details
+    const [recentVisits] = await pool.query(
+      `SELECT v.visit_id, v.visit_date, v.notes, p.place_id, p.city as city_name, p.country, p.lat as latitude, p.lng as longitude
+       FROM Visit v
+       JOIN Place p ON v.place_id = p.place_id
+       WHERE v.user_id = ?
+       ORDER BY v.visit_date DESC
+       LIMIT 5`,
+      [uuid]
+    );
+
+    res.json({
+      user: {
+        uuid: user.uuid,
+        username: user.username,
+        email: user.email,
+        bio: user.bio,
+        createdAt: user.created_at,
+        isPublic: user.is_public
+      },
+      stats: {
+        visitCount: visitCount[0].count,
+        friendCount: friendCount[0].count
+      },
+      recentVisits
+    });
+  } catch (error) {
+    console.error('Error fetching profile:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// Endpoint: PUT /api/profile/:uuid
+app.put('/api/profile/:uuid', async (req, res) => {
+  const { uuid } = req.params;
+  const { bio, email } = req.body;
+
+  try {
+    // Check if user exists
+    const [existing] = await pool.query(
+      'SELECT uuid FROM `User` WHERE uuid = ?',
+      [uuid]
+    );
+
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Update user profile
+    await pool.query(
+      'UPDATE `User` SET bio = ?, email = ? WHERE uuid = ?',
+      [bio || null, email, uuid]
+    );
+
+    // Fetch updated user data
+    const [updated] = await pool.query(
+      'SELECT uuid, username, email, bio, is_public FROM `User` WHERE uuid = ?',
+      [uuid]
+    );
+
+    res.json({
+      message: 'Profile updated successfully',
+      user: {
+        uuid: updated[0].uuid,
+        username: updated[0].username,
+        email: updated[0].email,
+        bio: updated[0].bio,
+        isPublic: updated[0].is_public
+      }
+    });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/visits/:userId - Get all visits for a user
+app.get('/api/visits/:userId', async (req, res) => {
+  const { userId } = req.params;
 
   try {
     const [rows] = await pool.query(
-      `SELECT v.visit_id, v.place_id, p.city, p.country, p.lat, p.lng, v.visit_date 
+      `SELECT v.visit_id, v.place_id, v.visit_date, v.notes, v.photo_url, v.created_at,
+              p.city, p.country, p.lat as latitude, p.lng as longitude, p.population, p.short_description, p.budget_level
        FROM Visit v 
        JOIN Place p ON v.place_id = p.place_id 
-       WHERE v.user_id = ?`,
+       WHERE v.user_id = ?
+       ORDER BY v.visit_date DESC`,
       [userId]
     );
 
     res.json(rows);
   } catch (error) {
     console.error('Error fetching visits:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/visits/detail/:visitId - Get single visit details
+app.get('/api/visits/detail/:visitId', async (req, res) => {
+  const { visitId } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT v.visit_id, v.user_id, v.place_id, v.visit_date, v.notes, v.photo_url, v.created_at,
+              p.city, p.country, p.lat as latitude, p.lng as longitude, p.population, p.short_description, p.budget_level
+       FROM Visit v 
+       JOIN Place p ON v.place_id = p.place_id 
+       WHERE v.visit_id = ?`,
+      [visitId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Visit not found' });
+    }
+
+    res.json(rows[0]);
+  } catch (error) {
+    console.error('Error fetching visit:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: POST /api/visits - Create a new visit
+app.post('/api/visits', async (req, res) => {
+  const { userId, placeId, visitDate, notes, photoUrl } = req.body;
+
+  if (!userId || !placeId || !visitDate) {
+    return res.status(400).json({ error: 'userId, placeId, and visitDate are required' });
+  }
+
+  const connection = await pool.getConnection();
+  
+  try {
+    await connection.beginTransaction();
+    
+    // Generate a unique visit_id using timestamp + random number
+    const visitId = Date.now() + Math.floor(Math.random() * 1000);
+
+    await connection.query(
+      'INSERT INTO Visit (visit_id, user_id, place_id, visit_date, notes, photo_url, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())',
+      [visitId, userId, placeId, visitDate, notes || null, photoUrl || null]
+    );
+
+    await connection.commit();
+    connection.release();
+
+    res.status(201).json({
+      message: 'Visit created successfully',
+      visitId: visitId
+    });
+  } catch (error) {
+    await connection.rollback();
+    connection.release();
+    console.error('Error creating visit:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: PUT /api/visits/:visitId - Update a visit
+app.put('/api/visits/:visitId', async (req, res) => {
+  const { visitId } = req.params;
+  const { visitDate, notes, photoUrl } = req.body;
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE Visit SET visit_date = ?, notes = ?, photo_url = ? WHERE visit_id = ?',
+      [visitDate, notes || null, photoUrl || null, visitId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Visit not found' });
+    }
+
+    res.json({ message: 'Visit updated successfully' });
+  } catch (error) {
+    console.error('Error updating visit:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: DELETE /api/visits/:visitId - Delete a visit
+app.delete('/api/visits/:visitId', async (req, res) => {
+  const { visitId } = req.params;
+
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM Visit WHERE visit_id = ?',
+      [visitId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Visit not found' });
+    }
+
+    res.json({ message: 'Visit deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting visit:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/places/search - Search for places
+app.get('/api/places/search', async (req, res) => {
+  const { query } = req.query;
+
+  if (!query) {
+    return res.status(400).json({ error: 'Search query is required' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT place_id, city, country, lat as latitude, lng as longitude, population, short_description, budget_level
+       FROM Place 
+       WHERE city LIKE ? OR country LIKE ?
+       LIMIT 20`,
+      [`%${query}%`, `%${query}%`]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error('Error searching places:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
