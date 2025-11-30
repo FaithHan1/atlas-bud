@@ -54,10 +54,11 @@ export default function Register() {
   };
 
   return (
-    <div className="auth-card">
-      <h2>Create Account</h2>
+    <div className="auth-wrapper">
+      <div className="auth-card">
+        <h2>Create Account</h2>
 
-      {error && <div style={{ color: "red", marginBottom: "10px" }}>{error}</div>}
+        {error && <div style={{ color: "red", marginBottom: "10px" }}>{error}</div>}
 
       <form onSubmit={handleSubmit}>
         <label>Username:</label>
@@ -100,6 +101,7 @@ export default function Register() {
       <p>
         Already have an account? <Link to="/login">Login here</Link>
       </p>
+      </div>
     </div>
   );
 }
