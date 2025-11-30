@@ -53,7 +53,7 @@ app.post('/api/register', async (req, res) => {
   try {
     // Check if username already exists
     const [existing] = await pool.query(
-      'SELECT uuid FROM `User` WHERE username = ?',
+      'SELECT uuid FROM User WHERE username = ?',
       [username]
     );
 
@@ -67,7 +67,7 @@ app.post('/api/register', async (req, res) => {
 
     // Insert new user
     await pool.query(
-      'INSERT INTO `User` (uuid, username, password_hash, email, created_at, is_public) VALUES (?, ?, ?, ?, NOW(), TRUE)',
+      'INSERT INTO User (uuid, username, password_hash, email, created_at, is_public) VALUES (?, ?, ?, ?, NOW(), TRUE)',
       [uuid, username, passwordHash, email]
     );
 
@@ -95,7 +95,7 @@ app.post('/api/login', async (req, res) => {
 
     // Find user with matching username and password
     const [rows] = await pool.query(
-      'SELECT uuid, username, email, bio, is_public FROM `User` WHERE username = ? AND password_hash = ?',
+      'SELECT uuid, username, email, bio, is_public FROM User WHERE username = ? AND password_hash = ?',
       [username, passwordHash]
     );
 
@@ -127,7 +127,7 @@ app.get('/api/profile/:uuid', async (req, res) => {
   try {
     // Get user profile
     const [userRows] = await pool.query(
-      'SELECT uuid, username, email, bio, created_at, is_public FROM `User` WHERE uuid = ?',
+      'SELECT uuid, username, email, bio, created_at, is_public FROM User WHERE uuid = ?',
       [uuid]
     );
 
@@ -189,7 +189,7 @@ app.put('/api/profile/:uuid', async (req, res) => {
   try {
     // Check if user exists
     const [existing] = await pool.query(
-      'SELECT uuid FROM `User` WHERE uuid = ?',
+      'SELECT uuid FROM User WHERE uuid = ?',
       [uuid]
     );
 
@@ -199,13 +199,13 @@ app.put('/api/profile/:uuid', async (req, res) => {
 
     // Update user profile
     await pool.query(
-      'UPDATE `User` SET bio = ?, email = ? WHERE uuid = ?',
+      'UPDATE User SET bio = ?, email = ? WHERE uuid = ?',
       [bio || null, email, uuid]
     );
 
     // Fetch updated user data
     const [updated] = await pool.query(
-      'SELECT uuid, username, email, bio, is_public FROM `User` WHERE uuid = ?',
+      'SELECT uuid, username, email, bio, is_public FROM User WHERE uuid = ?',
       [uuid]
     );
 
@@ -371,6 +371,180 @@ app.get('/api/places/search', async (req, res) => {
     res.json(rows);
   } catch (error) {
     console.error('Error searching places:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/friends/:userId - Get all friends for a user
+app.get('/api/friends/:userId', async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        f.friendship_id,
+        f.status,
+        f.requested_at,
+        f.accepted_at,
+        IF(f.user_id_1 = ?, f.user_id_2, f.user_id_1) as friend_uuid,
+        IF(f.user_id_1 = ?, u2.username, u1.username) as friend_username,
+        IF(f.user_id_1 = ?, u2.email, u1.email) as friend_email
+       FROM Friendship f
+       LEFT JOIN User u1 ON f.user_id_1 = u1.uuid
+       LEFT JOIN User u2 ON f.user_id_2 = u2.uuid
+       WHERE (f.user_id_1 = ? OR f.user_id_2 = ?)
+       ORDER BY f.requested_at DESC`,
+      [userId, userId, userId, userId, userId]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching friends:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: GET /api/users/search - Search for users by username
+app.get('/api/users/search', async (req, res) => {
+  const { query, excludeUserId } = req.query;
+
+  if (!query) {
+    return res.status(400).json({ error: 'Search query is required' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT uuid, username, email, bio
+       FROM User
+       WHERE username LIKE ? AND uuid != ?
+       LIMIT 20`,
+      [`%${query}%`, excludeUserId || '']
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error('Error searching users:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: POST /api/friends/request - Send friend request
+app.post('/api/friends/request', async (req, res) => {
+  const { userId, friendId } = req.body;
+
+  if (!userId || !friendId) {
+    return res.status(400).json({ error: 'userId and friendId are required' });
+  }
+
+  if (userId === friendId) {
+    return res.status(400).json({ error: 'Cannot send friend request to yourself' });
+  }
+
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    // Check if friendship already exists
+    const [existing] = await connection.query(
+      `SELECT friendship_id FROM Friendship 
+       WHERE (user_id_1 = ? AND user_id_2 = ?) OR (user_id_1 = ? AND user_id_2 = ?)`,
+      [userId, friendId, friendId, userId]
+    );
+
+    if (existing.length > 0) {
+      await connection.rollback();
+      connection.release();
+      return res.status(409).json({ error: 'Friend request already exists' });
+    }
+
+    // Generate friendship_id
+    const friendshipId = Date.now() + Math.floor(Math.random() * 1000);
+
+    await connection.query(
+      `INSERT INTO Friendship (friendship_id, user_id_1, user_id_2, status, requested_at) 
+       VALUES (?, ?, ?, 'pending', NOW())`,
+      [friendshipId, userId, friendId]
+    );
+
+    await connection.commit();
+    connection.release();
+
+    res.status(201).json({
+      message: 'Friend request sent successfully',
+      friendshipId
+    });
+  } catch (error) {
+    await connection.rollback();
+    connection.release();
+    console.error('Error sending friend request:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: PUT /api/friends/:friendshipId/accept - Accept friend request
+app.put('/api/friends/:friendshipId/accept', async (req, res) => {
+  const { friendshipId } = req.params;
+
+  try {
+    const [result] = await pool.query(
+      `UPDATE Friendship 
+       SET status = 'accepted', accepted_at = NOW() 
+       WHERE friendship_id = ? AND status = 'pending'`,
+      [friendshipId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Friend request not found or already processed' });
+    }
+
+    res.json({ message: 'Friend request accepted' });
+  } catch (error) {
+    console.error('Error accepting friend request:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: PUT /api/friends/:friendshipId/reject - Reject friend request
+app.put('/api/friends/:friendshipId/reject', async (req, res) => {
+  const { friendshipId } = req.params;
+
+  try {
+    // Delete the friendship request (reject = remove)
+    const [result] = await pool.query(
+      `DELETE FROM Friendship 
+       WHERE friendship_id = ? AND status = 'pending'`,
+      [friendshipId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Friend request not found or already processed' });
+    }
+
+    res.json({ message: 'Friend request rejected' });
+  } catch (error) {
+    console.error('Error rejecting friend request:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Endpoint: DELETE /api/friends/:friendshipId - Remove friend
+app.delete('/api/friends/:friendshipId', async (req, res) => {
+  const { friendshipId } = req.params;
+
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM Friendship WHERE friendship_id = ?',
+      [friendshipId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Friendship not found' });
+    }
+
+    res.json({ message: 'Friend removed successfully' });
+  } catch (error) {
+    console.error('Error removing friend:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
