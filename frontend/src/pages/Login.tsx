@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import "./Auth.css";
 
@@ -7,7 +7,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,7 +39,9 @@ export default function Login() {
       // Store user data and login status
       localStorage.setItem("loggedIn", "true");
       localStorage.setItem("user", JSON.stringify(data.user));
-      navigate("/");
+
+      // Reload to update layout state
+      window.location.href = "/";
     } catch (err) {
       setError("Failed to connect to server");
       setLoading(false);

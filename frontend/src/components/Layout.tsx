@@ -1,8 +1,9 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
 import "./Layout.css";
 
 export default function Layout() {
-  const loggedIn = localStorage.getItem("loggedIn") === "true";
+  const [loggedIn, setLoggedIn] = useState(localStorage.getItem("loggedIn") === "true");
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -10,8 +11,9 @@ export default function Layout() {
   const isHome = location.pathname === "/";
 
   const handleLogout = () => {
-    localStorage.removeItem("loggedIn");
+    localStorage.setItem("loggedIn", "false");
     localStorage.removeItem("user");
+    setLoggedIn(false);
     navigate("/login");
   };
 

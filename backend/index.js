@@ -247,6 +247,51 @@ app.get('/api/visits/:userId', async (req, res) => {
   }
 });
 
+// Endpoint: GET /api/visits/:userId/map - Get visits optimized for map display
+app.get('/api/visits/:userId/map', async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        p.place_id,
+        p.city,
+        p.country,
+        p.lat as latitude,
+        p.lng as longitude,
+        p.short_description,
+        p.budget_level,
+        COUNT(v.visit_id) as visit_count,
+        GROUP_CONCAT(
+          JSON_OBJECT(
+            'visit_id', v.visit_id,
+            'visit_date', DATE_FORMAT(v.visit_date, '%Y-%m-%d'),
+            'notes', v.notes,
+            'photo_url', v.photo_url
+          )
+          ORDER BY v.visit_date DESC
+        ) as visits
+       FROM Visit v 
+       JOIN Place p ON v.place_id = p.place_id 
+       WHERE v.user_id = ?
+       GROUP BY p.place_id, p.city, p.country, p.lat, p.lng, p.short_description, p.budget_level
+       ORDER BY COUNT(v.visit_id) DESC`,
+      [userId]
+    );
+
+    // Parse the JSON strings in the visits field
+    const formattedRows = rows.map(row => ({
+      ...row,
+      visits: row.visits ? JSON.parse(`[${row.visits}]`) : []
+    }));
+
+    res.json(formattedRows);
+  } catch (error) {
+    console.error('Error fetching map visits:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Endpoint: GET /api/visits/detail/:visitId - Get single visit details
 app.get('/api/visits/detail/:visitId', async (req, res) => {
   const { visitId } = req.params;

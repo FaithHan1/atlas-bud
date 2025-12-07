@@ -1,16 +1,52 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import WorldMap from "../components/WorldMap";
 import "./Home.css";
 
 export default function Home() {
+  const [user, setUser] = useState<{ uuid: string; username: string } | null>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const userStr = localStorage.getItem('user');
+    if (!userStr) {
+      navigate('/login');
+      return;
+    }
+    setUser(JSON.parse(userStr));
+  }, [navigate]);
+
+  if (!user) {
+    return <div>Loading...</div>;
+  }
+
   return (
     <div className="home-background">
       <div className="home-content">
-        <h2>Add new place:</h2>
+        <h1 style={{ marginBottom: '20px', color: '#1976d2' }}>
+          Welcome back, {user.username}! 🌍
+        </h1>
+        
+        <div style={{ marginBottom: '16px' }}>
+          <h2 style={{ fontSize: '1.5rem', marginBottom: '8px' }}>Your Travel Map</h2>
+          <p style={{ color: '#666', fontSize: '0.95rem' }}>
+            Explore the places you've visited. Click on any marker to see your visit details.
+          </p>
+        </div>
 
-        <input
-          type="text"
-          className="location-input"
-          placeholder="Enter location"
-        />
+        <WorldMap userId={user.uuid} />
+
+        <div style={{ 
+          marginTop: '20px', 
+          padding: '16px', 
+          background: '#f5f5f5', 
+          borderRadius: '8px',
+          textAlign: 'center'
+        }}>
+          <p style={{ margin: 0, color: '#666' }}>
+            Want to add more destinations? Head to the <a href="/trips" style={{ color: '#1976d2', textDecoration: 'underline' }}>Trips page</a>!
+          </p>
+        </div>
       </div>
     </div>
   );
