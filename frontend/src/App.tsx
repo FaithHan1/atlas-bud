@@ -8,6 +8,8 @@ import Reviews from "./pages/Reviews";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import SharedVisits from "./pages/SharedVisits";
+import FriendRecommendations from "./pages/FriendRecommendations";
 
 export default function App() {
   return (
@@ -20,6 +22,11 @@ export default function App() {
           <Route path="/friends" element={<Friends />} />
           <Route path="/reviews" element={<Reviews />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/shared/:friendId" element={<SharedVisits />} />
+          <Route
+            path="/friend-recommendations/:friendId"
+            element={<FriendRecommendations />}
+          />
 
           {/* Login + Register also use Layout, so navbar appears */}
           <Route path="/login" element={<Login />} />
