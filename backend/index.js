@@ -13,13 +13,13 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// console.log('DB config being used by app:', {
-//   host: process.env.DB_HOST,
-//   user: process.env.DB_USER,
-//   db: process.env.DB_NAME,
-//   pw: JSON.stringify(process.env.DB_PASSWORD),
-//   pwLength: process.env.DB_PASSWORD ? process.env.DB_PASSWORD.length : 0,
-// });
+ console.log('DB config being used by app:', {
+   host: process.env.DB_HOST,
+   user: process.env.DB_USER,
+   db: process.env.DB_NAME,
+   pw: JSON.stringify(process.env.DB_PASSWORD),
+   pwLength: process.env.DB_PASSWORD ? process.env.DB_PASSWORD.length : 0,
+ });
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -177,6 +177,7 @@ app.get('/api/profile/:uuid', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching profile:', error);
+
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -361,9 +362,19 @@ app.get('/api/places/search', async (req, res) => {
 
   try {
     const [rows] = await pool.query(
-      `SELECT place_id, city, country, lat as latitude, lng as longitude, population, short_description, budget_level
-       FROM Place 
-       WHERE city LIKE ? OR country LIKE ?
+      `SELECT 
+          p.place_id,
+          p.city,
+          p.country,
+          p.lat AS latitude,
+          p.lng AS longitude,
+          p.population,
+          p.short_description,
+          p.budget_level,
+          COALESCE(rc.review_count, 0) AS review_count
+       FROM Place p
+       LEFT JOIN ReviewCount rc ON rc.place_id = p.place_id
+       WHERE p.city LIKE ? OR p.country LIKE ?
        LIMIT 20`,
       [`%${query}%`, `%${query}%`]
     );
@@ -374,6 +385,7 @@ app.get('/api/places/search', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
 
 // Endpoint: GET /api/friends/:userId - Get all friends for a user
 app.get('/api/friends/:userId', async (req, res) => {
@@ -490,7 +502,7 @@ app.put('/api/friends/:friendshipId/accept', async (req, res) => {
   try {
     const [result] = await pool.query(
       `UPDATE Friendship 
-       SET status = 'accepted', accepted_at = NOW() 
+       SET status = 'accepted'
        WHERE friendship_id = ? AND status = 'pending'`,
       [friendshipId]
     );
