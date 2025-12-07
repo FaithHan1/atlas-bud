@@ -1,18 +1,21 @@
-import React, { useEffect, useState, useContext } from 'react';
-// If you use a context for auth, import it here. Example:
-// import { AuthContext } from '../context/AuthContext';
+import React, { useEffect, useState } from 'react';
 
-function Recommendations() {
-  // Replace with your actual user context or prop
-  // const { user } = useContext(AuthContext);
-  // const userId = user?.uuid;
-  // Use the same pattern as other pages to get userId
+interface Recommendation {
+  place_id: number;
+  city: string;
+  country: string;
+  review_count: number;
+  visitor_count: number;
+  last_review_date: string;
+}
+
+const Recommendations: React.FC = () => {
   const userStr = localStorage.getItem('user');
   const userId = userStr ? JSON.parse(userStr).uuid : null;
 
-  const [recommendations, setRecommendations] = useState([]);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchRecommendations() {
@@ -23,7 +26,7 @@ function Recommendations() {
         if (!response.ok) throw new Error('Failed to fetch recommendations');
         const data = await response.json();
         setRecommendations(data);
-      } catch (err) {
+      } catch (err: any) {
         setError(err.message);
       } finally {
         setLoading(false);
@@ -50,6 +53,6 @@ function Recommendations() {
       </ul>
     </div>
   );
-}
+};
 
 export default Recommendations;
