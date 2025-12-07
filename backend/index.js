@@ -38,6 +38,58 @@ function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
 }
 
+// Endpoint: GET /api/shared-places/:userId
+app.get('/api/shared-places/:userId', async (req, res) => {
+  const { userId } = req.params;
+  const sinceDate = new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10); // 2 years ago
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT u.uuid, u.username, u.email, COUNT(*) AS shared_places
+       FROM Visit v1
+       JOIN Visit v2 ON v1.place_id = v2.place_id AND v2.user_id <> ?
+       JOIN User u ON u.uuid = v2.user_id
+       WHERE v1.user_id = ?
+         AND v1.visit_date >= ?
+         AND v2.visit_date >= ?
+         AND NOT EXISTS (
+           SELECT 1
+           FROM Friendship f
+           WHERE ((f.user_id_1 = ? AND f.user_id_2 = u.uuid)
+               OR (f.user_id_1 = u.uuid AND f.user_id_2 = ?))
+             AND f.status = 'accepted'
+         )
+       GROUP BY u.uuid, u.username, u.email
+       ORDER BY shared_places DESC
+       LIMIT 15`,
+      [userId, userId, sinceDate, sinceDate, userId, userId]
+    );
+    await connection.commit();
+    connection.release();
+    res.json(rows);
+  } catch (error) {
+    await connection.rollback();
+    connection.release();
+    console.error('Error fetching shared places:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+  // Endpoint: GET /api/recommendations/:userId
+  app.get('/api/recommendations/:userId', async (req, res) => {
+    const { userId } = req.params;
+    // Calculate the date 30 days ago in YYYY-MM-DD format
+    const sinceDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const limitCount = 15;
+    try {
+      const [rows] = await pool.query('CALL GetNewRecommendedDestinations(?, ?, ?)', [userId, sinceDate, limitCount]);
+      res.json(rows[0]); // rows[0] contains the result set
+    } catch (error) {
+      console.error('Error fetching recommendations:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
 // Endpoint: POST /api/register
 app.post("/api/register", async (req, res) => {
   const { username, password, email } = req.body;

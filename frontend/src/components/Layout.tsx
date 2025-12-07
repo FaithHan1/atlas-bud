@@ -18,11 +18,13 @@ export default function Layout() {
   return (
     <>
       <nav className="navbar">
-        <Link to="/">Home</Link>
-        <Link to="/trips">My Trips</Link>
-        <Link to="/friends">Friends</Link>
-        <Link to="/reviews">Reviews</Link>
-        <Link to="/profile">Profile</Link>
+          <Link to="/">Home</Link>
+          <Link to="/trips">My Trips</Link>
+          <Link to="/friends">Friends</Link>
+          <Link to="/reviews">Reviews</Link>
+          <Link to="/profile">Profile</Link>
+          <Link to="/recommendations">Recommendations</Link>
+
 
         {loggedIn ? (
           <button onClick={handleLogout} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "inherit" }}>

@@ -24,6 +24,7 @@ interface Place {
   short_description: string | null;
 }
 
+
 export default function Trips() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [error, setError] = useState<string>('');
