@@ -42,6 +42,9 @@ interface ProfileData {
 
 export default function Friends() {
   const [friends, setFriends] = useState<Friend[]>([]);
+  const [sharedConnections, setSharedConnections] = useState<any[]>([]);
+  const [sharedLoading, setSharedLoading] = useState(false);
+  const [sharedError, setSharedError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [error, setError] = useState('');
@@ -52,9 +55,29 @@ export default function Friends() {
   const navigate = useNavigate();
   const API_URL = 'http://localhost:3000';
 
+
   useEffect(() => {
     loadFriends();
+    fetchSharedConnections();
   }, []);
+
+  const fetchSharedConnections = async () => {
+    const userStr = localStorage.getItem('user');
+    if (!userStr) return;
+    const user = JSON.parse(userStr);
+    setSharedLoading(true);
+    setSharedError(null);
+    try {
+      const response = await fetch(`${API_URL}/api/shared-places/${user.uuid}`);
+      if (!response.ok) throw new Error('Failed to fetch shared places');
+      const data = await response.json();
+      setSharedConnections(data);
+    } catch (err: any) {
+      setSharedError(err.message || 'Failed to load shared places');
+    } finally {
+      setSharedLoading(false);
+    }
+  };
 
   const loadFriends = async () => {
     const userStr = localStorage.getItem('user');
@@ -403,6 +426,27 @@ export default function Friends() {
       ) : (
         <p>No friends yet. Search for users to add friends!</p>
       )}
+
+      {/* Shared Places (Potential Connections) */}
+      <div style={{ marginTop: '40px' }}>
+        <h3>Potential New Connections</h3>
+        {sharedLoading ? (
+          <div>Loading potential connections...</div>
+        ) : sharedError ? (
+          <div style={{ color: 'red' }}>Error: {sharedError}</div>
+        ) : sharedConnections.length === 0 ? (
+          <div>No potential connections found.</div>
+        ) : (
+          <ul>
+            {sharedConnections.map((user) => (
+              <li key={user.uuid} style={{ marginBottom: '10px' }}>
+                <strong>{user.username}</strong> ({user.email})<br />
+                Shared Places: {user.shared_places}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
