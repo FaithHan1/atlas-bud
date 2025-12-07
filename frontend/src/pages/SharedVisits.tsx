@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 
 interface SharedVisitRow {
   city: string;
@@ -20,6 +20,7 @@ interface StoredUser {
 
 export default function SharedVisits() {
   const { friendId } = useParams<{ friendId: string }>();
+  const navigate = useNavigate();
 
   const userString = localStorage.getItem("user");
   const user: StoredUser | null = userString ? JSON.parse(userString) : null;
@@ -33,7 +34,7 @@ export default function SharedVisits() {
     async function fetchShared() {
       try {
         const res = await fetch(
-          `http://localhost:3000/api/shared-visits?uid=${user.uuid}&fid=${friendId}&limit=15`,
+          `http://localhost:3000/api/shared-visits?uid=${user!.uuid}&fid=${friendId}&limit=15`,
         );
 
         const json = await res.json();
@@ -57,8 +58,35 @@ export default function SharedVisits() {
   if (data.length === 0)
     return <p>You and this friend have no shared visits yet.</p>;
 
+  const handleViewOnMap = () => {
+    const locations = data.map(row => ({
+      city: row.city,
+      country: row.country
+    }));
+    navigate('/', { state: { highlightLocations: locations } });
+  };
+
   return (
     <div>
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+        <button onClick={() => navigate('/friends')} style={{ padding: '8px 16px', cursor: 'pointer' }}>
+          ← Back to Friends
+        </button>
+        <button 
+          onClick={handleViewOnMap}
+          style={{ 
+            padding: '8px 16px', 
+            cursor: 'pointer',
+            backgroundColor: '#1976d2',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px'
+          }}
+        >
+          View on Map
+        </button>
+      </div>
+
       <h2>Shared Visits with Friend</h2>
 
       <table

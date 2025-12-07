@@ -39,9 +39,10 @@ interface MapPlace {
 
 interface WorldMapProps {
   userId: string;
+  highlightLocations?: Array<{ city: string; country: string }> | null;
 }
 
-export default function WorldMap({ userId }: WorldMapProps) {
+export default function WorldMap({ userId, highlightLocations }: WorldMapProps) {
   const [places, setPlaces] = useState<MapPlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
@@ -70,6 +71,24 @@ export default function WorldMap({ userId }: WorldMapProps) {
       console.error(err);
     }
   };
+
+  // Filter places to show only highlighted locations if specified
+  const displayPlaces = highlightLocations
+    ? places.filter(place =>
+        highlightLocations.some(
+          loc => loc.city === place.city && loc.country === place.country
+        )
+      )
+    : places;
+
+  // Calculate center based on displayed places
+  const mapCenter: [number, number] = displayPlaces.length > 0
+    ? [displayPlaces[0].latitude, displayPlaces[0].longitude]
+    : places.length > 0
+    ? [places[0].latitude, places[0].longitude]
+    : [20, 0];
+
+  const mapZoom = displayPlaces.length > 0 ? 4 : places.length > 0 ? 3 : 2;
 
   if (loading) {
     return (
@@ -103,18 +122,36 @@ export default function WorldMap({ userId }: WorldMapProps) {
 
   return (
     <div style={{ height: '600px', width: '100%', borderRadius: '8px', overflow: 'hidden' }}>
+      {highlightLocations && displayPlaces.length === 0 && (
+        <div style={{
+          position: 'absolute',
+          top: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#fff3cd',
+          padding: '12px 20px',
+          borderRadius: '8px',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+          zIndex: 1000,
+          color: '#856404',
+          fontWeight: 'bold'
+        }}>
+          You haven't visited any of these locations yet!
+        </div>
+      )}
       <MapContainer
-        center={places.length > 0 ? [places[0].latitude, places[0].longitude] : [20, 0]}
-        zoom={places.length > 0 ? 3 : 2}
+        center={mapCenter}
+        zoom={mapZoom}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={true}
+        key={`${mapCenter[0]}-${mapCenter[1]}-${mapZoom}`}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         
-        {places.map((place) => (
+        {displayPlaces.map((place) => (
           <Marker
             key={place.place_id}
             position={[place.latitude, place.longitude]}
@@ -197,7 +234,7 @@ export default function WorldMap({ userId }: WorldMapProps) {
         ))}
       </MapContainer>
       
-      {places.length === 0 && (
+      {!highlightLocations && places.length === 0 && (
         <div style={{
           position: 'absolute',
           top: '50%',

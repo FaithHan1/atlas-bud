@@ -46,9 +46,11 @@ export default function FriendRecommendations() {
 
   return (
     <div>
-      <button onClick={() => navigate(-1)} style={{ marginBottom: "20px" }}>
-        ← Back
-      </button>
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+        <button onClick={() => navigate('/friends')} style={{ padding: '8px 16px', cursor: 'pointer' }}>
+          ← Back to Friends
+        </button>
+      </div>
 
       <h2>Friend Recommendations</h2>
       <p style={{ color: "#555" }}>
