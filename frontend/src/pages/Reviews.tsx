@@ -417,7 +417,6 @@ export default function Reviews() {
                   <tr style={{ borderBottom: '2px solid #333' }}>
                     <th style={{ textAlign: 'left', padding: '10px' }}>City</th>
                     <th style={{ textAlign: 'left', padding: '10px' }}>Country</th>
-                    <th style={{ textAlign: 'left', padding: '10px' }}>Review Number</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -425,9 +424,6 @@ export default function Reviews() {
                     <tr key={place.place_id} style={{ borderBottom: '1px solid #ddd' }}>
                       <td style={{ padding: '10px' }}>{place.city}</td>
                       <td style={{ padding: '10px' }}>{place.country}</td>
-                      <td style={{ padding: '10px' }}>
-                      {place.review_count ?? 0}   
-                      </td>
                       <td style={{ padding: '10px' }}>
                         <button onClick={() => loadPlaceReviews(place)}>
                           View Reviews
