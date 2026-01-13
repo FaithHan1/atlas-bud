@@ -67,6 +67,8 @@ app.get('/api/shared-places/:userId', async (req, res) => {
     );
     await connection.commit();
     connection.release();
+
+
     res.json(rows);
   } catch (error) {
     await connection.rollback();
@@ -865,6 +867,7 @@ app.get("/api/shared-visits", async (req, res) => {
     res.status(500).json({ error: "Failed to fetch shared visits" });
   }
 });
+
 
 // GET /api/shared-visits?uid=...&fid=...&limit=15
 app.post("/api/transactions/friend-recommendations", async (req, res) => {
